@@ -215,7 +215,8 @@ function renderStock() {
       <div class="row"><span class="name">${esc(it.name)}</span><span class="badge ${cls}">${label}</span></div>
       <div class="sub">كود: ${esc(it.code)} · سعر الوحدة: ${fmt(it.price)} ج</div>
       <div class="stats"><span>رصيد أول: <b>${fmt(it.opening)}</b></span><span>وارد: <b>${fmt(inQty(it.code))}</b></span><span>منصرف: <b>${fmt(outQty(it.code))}</b></span><span>المتبقي: <b style="color:var(--teal)">${fmt(remaining(it))} ${esc(it.unit)}</b></span><span>حد الطلب: <b>${fmt(it.reorder)}</b></span></div>
-      <div class="row"><button class="btn ghost small" data-reorder>تعديل حد الطلب</button><button class="btn ghost small" data-del>مسح الصنف</button></div>
+      <div class="row"><button class="btn ghost small" data-hist>سجل الحركة</button><button class="btn ghost small" data-reorder>تعديل حد الطلب</button><button class="btn ghost small" data-del>مسح الصنف</button></div>
+      <div class="hist hidden"></div>
     </div>`);
     d.querySelector('[data-del]').onclick = async () => {
       if (!confirm(`مسح «${it.name}» وكل حركاته؟`)) return;
@@ -228,6 +229,15 @@ function renderStock() {
       if (v === null) return;
       await sb.from('items').update({ reorder: Number(v) || 0 }).eq('code', it.code);
       await loadAll();
+    };
+    d.querySelector('[data-hist]').onclick = () => {
+      const h = d.querySelector('.hist');
+      if (!h.classList.contains('hidden')) { h.classList.add('hidden'); return; }
+      const ms = moves.filter(m => m.item_code === it.code);
+      h.innerHTML = ms.length
+        ? ms.map(m => `<div class="sub">${m.kind==='in' ? 'وارد من' : 'صرف إلى'} <b>${esc(m.party || '-')}</b> · ${fmt(m.qty)} ${esc(it.unit)} · ${m.doc_no ? 'رقم ' + esc(m.doc_no) + ' · ' : ''}${new Date(m.created_at).toLocaleDateString('ar-EG')}</div>`).join('')
+        : '<div class="sub muted">مفيش حركة مسجلة للصنف ده لسه.</div>';
+      h.classList.remove('hidden');
     };
     $('stockList').appendChild(d);
   });
