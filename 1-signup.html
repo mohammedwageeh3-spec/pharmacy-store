@@ -1,0 +1,24 @@
+<!doctype html>
+<html dir="rtl" lang="ar">
+<head><meta charset="utf-8"><title>إنشاء حساب المالك</title>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head>
+<body style="font-family:sans-serif;max-width:420px;margin:60px auto">
+<h2>إنشاء حساب المالك</h2>
+<input id="email" placeholder="البريد" style="display:block;width:100%;margin:8px 0;padding:8px" value="mohammedwageeh3@gmail.com">
+<input id="pw" type="password" placeholder="كلمة المرور" style="display:block;width:100%;margin:8px 0;padding:8px">
+<button id="go" style="padding:10px 20px">إنشاء الحساب</button>
+<pre id="out" style="direction:ltr;text-align:left"></pre>
+<script>
+const sb = supabase.createClient('https://phbgtaqpdvtqxilsfjgl.supabase.co','sb_publishable_NUvFf8fKAqbqW9CUfCMNVw_GOruWcKD');
+document.getElementById('go').onclick = async () => {
+  const email = document.getElementById('email').value.trim();
+  const password = document.getElementById('pw').value;
+  const out = document.getElementById('out');
+  const { data, error } = await sb.auth.signUp({ email, password });
+  if (error) { out.textContent = 'ERROR: ' + error.message; return; }
+  const s = await sb.auth.signInWithPassword({ email, password });
+  if (s.error) { out.textContent = 'SIGNUP OK, LOGIN ERROR: ' + s.error.message; return; }
+  const r = await sb.from('items').select('code', { count: 'exact', head: true });
+  out.textContent = 'OK signup+login. items=' + r.count;
+};
+</script></body></html>
