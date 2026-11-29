@@ -73,6 +73,7 @@
     <button data-tab="in">الوارد</button>
     <button data-tab="out">المنصرف</button>
     <button data-tab="low" id="lowTab">النواقص</button>
+    <button data-tab="users" id="usersTabBtn" class="hidden">المستخدمين</button>
   </div>
 
   <section id="tab-stock">
@@ -136,6 +137,17 @@
   <section id="tab-low" class="hidden">
     <div id="lowList"></div>
   </section>
+  <section id="tab-users" class="hidden">
+    <div class="card">
+      <div class="name">إضافة حساب زميل</div>
+      <label>إيميل الزميل</label><input id="nuEmail" type="email">
+      <label>باسورد مؤقت للزميل</label><input id="nuPass" type="text" autocomplete="off">
+      <button class="btn" id="nuAdd">إنشاء الحساب</button>
+      <div class="err" id="nuErr"></div>
+      <div class="muted" id="nuOk"></div>
+    </div>
+    <div id="usersList"></div>
+  </section>
 </div>
 
 <script>
@@ -178,10 +190,16 @@ const remaining = it => Number(it.opening) + inQty(it.code) - outQty(it.code);
 const statusOf = it => { const r = remaining(it); if (r <= 0) return ['نافد','danger']; if (r <= Number(it.reorder)) return ['قرب يخلص','warn']; return ['متوفر','ok']; };
 const findItem = q => { q = q.trim().toLowerCase(); return items.find(i => i.code === q || i.name.toLowerCase() === q) || items.find(i => i.name.toLowerCase().includes(q) || i.code.includes(q)); };
 
-function showApp() { $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden'); }
+function showApp() {
+  $('loginBox').classList.add('hidden'); $('app').classList.remove('hidden');
+  if (session && session.user && session.user.email === 'mohammedwageeh3@gmail.com') {
+    $('usersTabBtn').classList.remove('hidden');
+    loadUsers();
+  }
+}
 document.querySelectorAll('.tabs button').forEach(b => b.onclick = () => {
   document.querySelectorAll('.tabs button').forEach(x => x.classList.toggle('on', x===b));
-  ['stock','in','out','low'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
+  ['stock','in','out','low','users'].forEach(t => $('tab-'+t).classList.toggle('hidden', t !== b.dataset.tab));
 });
 
 function renderAll() { renderStock(); renderMoves('in'); renderMoves('out'); renderLow(); }
@@ -326,6 +344,39 @@ function showVoucher(no, party, date, lines) {
     <button class="btn small" onclick="window.print()">طباعة</button>
   </div>`;
 }
+
+async function adminCall(body) {
+  const { data, error } = await sb.functions.invoke('admin-users', { body });
+  if (error) throw new Error(error.message || 'خطأ');
+  if (data && data.error) throw new Error(data.error);
+  return data;
+}
+async function loadUsers() {
+  try {
+    const d = await adminCall({ action: 'list' });
+    const mine = session && session.user ? session.user.email : '';
+    $('usersList').innerHTML = d.users.map(u => `<div class="card"><div class="row"><span class="name">${esc(u.email)}${u.email===mine?' (أنت)':''}</span>${u.email===mine?'':`<button class="btn ghost small" data-deluser="${esc(u.id)}">حذف</button>`}</div></div>`).join('');
+    $('usersList').querySelectorAll('[data-deluser]').forEach(b => b.onclick = async () => {
+      if (!confirm('متأكد إنك عاوز تحذف الحساب ده؟')) return;
+      b.disabled = true;
+      try { await adminCall({ action: 'delete', id: b.dataset.deluser }); loadUsers(); }
+      catch (e) { alert('حصل خطأ: ' + e.message); b.disabled = false; }
+    });
+  } catch (e) { $('usersList').innerHTML = '<p class="muted">' + esc(e.message) + '</p>'; }
+}
+$('nuAdd').onclick = async () => {
+  $('nuErr').textContent = ''; $('nuOk').textContent = '';
+  const email = $('nuEmail').value.trim(), password = $('nuPass').value;
+  if (!email || password.length < 6) { $('nuErr').textContent = 'اكتب إيميل صحيح وباسورد 6 حروف أو أكتر.'; return; }
+  $('nuAdd').disabled = true;
+  try {
+    await adminCall({ action: 'create', email, password });
+    $('nuOk').textContent = 'اتعمل الحساب. ابعت للزميل إيميله والباسورد.';
+    $('nuEmail').value = ''; $('nuPass').value = '';
+    loadUsers();
+  } catch (e) { $('nuErr').textContent = 'حصل خطأ: ' + e.message; }
+  $('nuAdd').disabled = false;
+};
 
 boot();
 </script>
